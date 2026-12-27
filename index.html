@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#003B73" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BukuBRILink" />
+  <title>BukuBRILink - Laporan Pembukuan Agen Modern</title>
+
+  <link id="app-icon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2300529C'/%3E%3Cpath fill='%23fff' d='M16 22a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v4H16v-4zm0 8h32v12a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6V30zm22 6a2 2 0 1 0 0 4h4a2 2 0 1 0 0-4h-4z'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2300529C'/%3E%3Cpath fill='%23fff' d='M16 22a6 6 0 0 1 6-6h20a6 6 0 0 1 6 6v4H16v-4zm0 8h32v12a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6V30zm22 6a2 2 0 1 0 0 4h4a2 2 0 1 0 0-4h-4z'/%3E%3C/svg%3E" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: { DEFAULT: '#00529C', hover: '#003B73', light: '#E6F0FA' },
+            bri: { DEFAULT: '#00529C', dark: '#003B73', light: '#E6F0FA' },
+            'brilink-orange': { DEFAULT: '#F37021', hover: '#D95D14', light: '#FEF0E6' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #F4F7FB;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html.dark body { background-color: #0B1120; color: #F1F5F9; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    html.dark ::-webkit-scrollbar-thumb { background: #334155; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.22s ease-out forwards; }
+    .print-only, .receipt-print-area { display: none; }
+
+    @media print {
+      body:not(.printing-receipt) { background-color: #ffffff !important; color: #000000 !important; }
+      body:not(.printing-receipt) .no-print { display: none !important; }
+      body:not(.printing-receipt) .print-only { display: block !important; }
+      body:not(.printing-receipt) .card-surface { box-shadow: none !important; border: 1px solid #E2E8F0 !important; }
+      body.printing-receipt > *:not(#receipt-print-container) { display: none !important; }
+      body.printing-receipt #receipt-print-container {
+        display: block !important;
+        width: 58mm;
+        margin: 0 auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 11px;
+        color: #000;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <div id="receipt-print-container" class="receipt-print-area"></div>
+  <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs w-full no-print pointer-events-none"></div>
+
+  <!-- ================= TOP HEADER (BIRU BRI TETAP DI TERANG & GELAP) ================= -->
+  <header class="bg-[#003B73] border-b border-[#002B54] sticky top-0 z-30 shadow-sm transition-colors no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="scrollToSection('top')">
+        <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="wallet" class="w-5 h-5 text-bri"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-lg text-white tracking-tight">Buku<span class="text-orange-400">BRILink</span></h1>
+            <span class="inline-flex items-center justify-center w-5 h-5 p-0.5 rounded-full bg-white/15 text-orange-400" title="Data Tersinkron Lokal & Offline">
+              <i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>
+            </span>
+          </div>
+          <p class="text-[11px] text-blue-100/90">Pembukuan agen BRILink</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 sm:gap-2">
+        <button id="install-pwa-btn" onclick="installPWA()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-brilink-orange hover:bg-brilink-orange-hover text-white text-xs font-bold shadow-sm transition">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+          <span>Install App</span>
+        </button>
+        <button onclick="refreshApp()" title="Muat Ulang Data" class="p-2.5 rounded-xl text-white/90 hover:text-white hover:bg-white/15 transition">
+          <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Tombol Notifikasi + Badge Belum Dibaca -->
+        <div class="relative">
+          <button id="notif-btn" onclick="toggleNotifPanel()" title="Notifikasi Transaksi" class="relative p-2.5 rounded-xl text-white/90 hover:text-white hover:bg-white/15 transition">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="notif-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-brilink-orange text-white text-[10px] font-extrabold items-center justify-center absolute top-1.5 right-1.5 ring-2 ring-[#003B73]">0</span>
+          </button>
+
+          <div id="notif-panel" class="hidden fixed sm:absolute right-3 sm:right-0 left-3 sm:left-auto mt-2 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden animate-fade-in">
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Notifikasi Transaksi</h3>
+                <p id="notif-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400">0 belum dibaca</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="markAllNotifsRead()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-bri hover:bg-blue-50 dark:hover:bg-blue-500/15 transition">Tandai semua</button>
+                <button onclick="clearAllNotifs()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition">Hapus semua</button>
+              </div>
+            </div>
+            <div id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+          </div>
+        </div>
+
+        <button onclick="toggleDarkMode()" title="Mode Gelap / Terang" class="p-2.5 rounded-xl text-white/90 hover:text-white hover:bg-white/15 transition">
+          <i id="theme-icon" data-lucide="moon" class="w-5 h-5"></i>
+        </button>
+
+        <div class="relative">
+          <button id="menu-btn" onclick="toggleDrawerMenu()" title="Menu Lainnya" class="p-2.5 rounded-xl text-white/90 hover:text-white hover:bg-white/15 transition">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <div id="menu-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-40 animate-fade-in">
+            <button onclick="switchView('dashboard'); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="layout-dashboard" class="w-4 h-4 text-bri"></i> Beranda / Dashboard
+            </button>
+            <button onclick="switchView('history'); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="history" class="w-4 h-4 text-emerald-500"></i> Riwayat Transaksi
+            </button>
+            <button onclick="openClosingModal(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="calculator" class="w-4 h-4 text-brilink-orange"></i> Tutup Kas Harian
+            </button>
+            <button onclick="openCapitalModal(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-500"></i> Atur Modal Awal &amp; Profil Agen
+            </button>
+            <div class="my-1.5 border-t border-slate-100 dark:border-slate-800"></div>
+            <button onclick="exportExcelByDate(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 flex items-center gap-2.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel (.xlsx)
+            </button>
+            <button onclick="exportCSV(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="download" class="w-4 h-4 text-sky-500"></i> Export CSV
+            </button>
+            <button onclick="window.print(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5">
+              <i data-lucide="printer" class="w-4 h-4 text-slate-500"></i> Cetak Laporan
+            </button>
+            <div class="my-1.5 border-t border-slate-100 dark:border-slate-800"></div>
+            <button onclick="askResetData(); toggleDrawerMenu()" class="w-full px-4 py-2.5 text-left text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2.5">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Data Contoh
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="print-only max-w-7xl mx-auto px-6 py-5 border-b border-slate-300 mb-4">
+    <h1 class="text-xl font-bold text-slate-900">Laporan Pembukuan Agen — BukuBRILink</h1>
+    <p class="text-xs text-slate-600 mt-0.5">Periode Aktif: <span id="print-period">-</span> | Dicetak: <span id="print-date">-</span></p>
+  </div>
+
+  <!-- ================= KONTEN UTAMA ================= -->
+  <main id="top" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- VIEW 1: DASHBOARD -->
+    <div id="dashboard-view" class="space-y-6 animate-fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-bri-dark dark:text-white">RINGKASAN FINANSIAL</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Kondisi operasional agen periode ini</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 no-print">
+          <button onclick="openClosingModal()" class="inline-flex items-center gap-2 bg-bri hover:bg-bri-dark text-white rounded-full px-5 py-2.5 text-xs font-bold shadow-sm transition">
+            <i data-lucide="calculator" class="w-4 h-4"></i>
+            <span>Tutup Kas Harian</span>
+          </button>
+          <div class="inline-flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-full px-4 py-2 shadow-sm">
+            <i data-lucide="calendar" class="w-4 h-4 text-bri shrink-0"></i>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Bulan Aktif:</span>
+            <input type="month" id="active-month" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 dark:text-white outline-none cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Saldo Kas Laci</span>
+            <div class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/15 text-bri dark:text-blue-400 flex items-center justify-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+          </div>
+          <h3 id="kpi-cash" class="text-xl sm:text-2xl font-extrabold text-bri-dark dark:text-white mt-3 tracking-tight">Rp 0</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Uang tunai fisik (Lunas)</p>
+        </div>
+
+        <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Saldo Rekening / EDC</span>
+            <div class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-500/15 text-brilink-orange dark:text-orange-400 flex items-center justify-center shrink-0"><i data-lucide="shield-check" class="w-5 h-5"></i></div>
+          </div>
+          <h3 id="kpi-bank" class="text-xl sm:text-2xl font-extrabold text-bri-dark dark:text-white mt-3 tracking-tight">Rp 0</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Setelah potong admin bank</p>
+        </div>
+
+        <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Laba Admin Bersih</span>
+            <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+          </div>
+          <h3 id="kpi-profit" class="text-xl sm:text-2xl font-extrabold text-bri-dark dark:text-white mt-3 tracking-tight">Rp 0</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Fee dikurangi admin bank</p>
+        </div>
+
+        <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-start justify-between gap-3">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mt-1">Kasbon Belum Lunas</span>
+            <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0"><i data-lucide="clock-alert" class="w-5 h-5"></i></div>
+          </div>
+          <h3 id="kpi-kasbon" class="text-xl sm:text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-3 tracking-tight">Rp 0</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5"><span id="kpi-tx-count" class="font-semibold text-slate-700 dark:text-slate-300">0</span> tx • Vol <span id="kpi-volume" class="font-semibold text-slate-700 dark:text-slate-300">Rp 0</span></p>
+        </div>
+      </div>
+
+      <!-- CHARTS -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 card-surface bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/70 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-4 mb-5">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">Distribusi Layanan</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Komposisi transaksi berdasarkan jenis layanan.</p>
+            </div>
+            <div class="text-right text-[11px] leading-snug shrink-0 space-y-1">
+              <div class="flex items-center justify-end gap-2"><span class="text-slate-500 dark:text-slate-400">Masuk</span><span id="dist-in-total" class="font-bold text-emerald-600 dark:text-emerald-400">Rp 0</span></div>
+              <div class="flex items-center justify-end gap-2"><span class="text-slate-500 dark:text-slate-400">Keluar</span><span id="dist-out-total" class="font-bold text-rose-500 dark:text-rose-400">Rp 0</span></div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center gap-6 my-auto py-2">
+            <div class="relative w-44 h-44 shrink-0 mx-auto sm:mx-0">
+              <canvas id="distChart"></canvas>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span id="donut-center-count" class="text-xl font-extrabold text-slate-900 dark:text-white">0</span>
+                <span class="text-[10px] font-medium text-slate-400 uppercase tracking-wider">Transaksi</span>
+              </div>
+            </div>
+            <div id="dist-legend" class="w-full space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 card-surface bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200/70 dark:border-slate-800 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Tren arus kas</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Perbandingan transaksi masuk dan keluar dua belas bulan terakhir.</p>
+          </div>
+          <div class="flex items-center justify-center gap-5 text-xs font-medium text-slate-600 dark:text-slate-300 mb-3">
+            <span class="inline-flex items-center gap-2"><span class="w-3 h-1.5 rounded-sm border border-emerald-500 bg-emerald-500/20"></span>Pemasukan / Kas Masuk</span>
+            <span class="inline-flex items-center gap-2"><span class="w-3 h-1.5 rounded-sm border border-rose-500 bg-rose-500/20"></span>Pengeluaran / Kas Keluar</span>
+          </div>
+          <div class="relative h-64 sm:h-72 w-full mt-auto"><canvas id="trendChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: RIWAYAT TRANSAKSI -->
+    <section id="history-view" class="hidden space-y-5 animate-fade-in">
+      <div class="flex items-center gap-3">
+        <button onclick="switchView('dashboard')" title="Kembali ke Beranda" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-sm no-print">
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
+        </button>
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold uppercase tracking-tight text-bri-dark dark:text-white">RIWAYAT TRANSAKSI</h2>
+          <p id="history-subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Daftar transaksi tercatat pada periode aktif</p>
+        </div>
+      </div>
+
+      <div class="card-surface bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2.5 no-print">
+          <div class="relative flex-1 min-w-[200px]">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filter-search" oninput="renderHistory()" placeholder="Cari keterangan atau layanan..." class="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri transition">
+          </div>
+          <select id="filter-type" onchange="renderHistory()" class="px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none focus:border-bri transition">
+            <option value="all">Semua Layanan</option>
+            <option value="Tarik Tunai">Tarik Tunai</option>
+            <option value="Transfer">Transfer</option>
+            <option value="Setor Tunai">Setor Tunai</option>
+            <option value="PPOB">PPOB / Tagihan</option>
+            <option value="Top-Up E-Wallet">Top-Up E-Wallet</option>
+            <option value="Pindah Saldo (Laci → Bank)">Pindah Saldo (Laci → Bank)</option>
+            <option value="Pindah Saldo (Bank → Laci)">Pindah Saldo (Bank → Laci)</option>
+          </select>
+          <select id="filter-status" onchange="renderHistory()" class="px-3 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none focus:border-bri transition">
+            <option value="all">Semua Status</option>
+            <option value="Lunas">Lunas</option>
+            <option value="Kasbon">Kasbon (Belum Lunas)</option>
+          </select>
+          <button onclick="exportExcelByDate()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>Excel (.xlsx)</span>
+          </button>
+          <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+            <i data-lucide="download" class="w-4 h-4"></i><span>CSV</span>
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition">
+            <i data-lucide="printer" class="w-4 h-4"></i><span>Cetak</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-[11px] uppercase tracking-wider font-semibold">
+                <th class="py-3.5 px-5">Tanggal &amp; Waktu</th>
+                <th class="py-3.5 px-5">Jenis Layanan</th>
+                <th class="py-3.5 px-5">Keterangan &amp; Status</th>
+                <th class="py-3.5 px-5 text-right">Nominal</th>
+                <th class="py-3.5 px-5 text-right">Laba Bersih</th>
+                <th class="py-3.5 px-5 text-center no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+          </table>
+        </div>
+
+        <div id="history-empty" class="hidden py-12 text-center px-4">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-3"><i data-lucide="inbox" class="w-6 h-6"></i></div>
+          <p class="text-sm font-bold text-slate-700 dark:text-slate-200">Belum ada transaksi di periode ini</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Klik tombol <b>+</b> di pojok kanan bawah untuk mencatat transaksi baru.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="py-6 text-center text-xs text-slate-400 dark:text-slate-500 no-print">
+    &copy; 2026 BukuBRILink. Tutup Kas Harian, Kasbon, Potongan Bank, PWA Offline &amp; Kirim WA.
+  </footer>
+
+  <!-- TOMBOL + MENGAMBANG (ORANYE BRILINK) -->
+  <button onclick="openTxModal()" title="Catat Transaksi Baru" class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-brilink-orange hover:bg-brilink-orange-hover text-white shadow-lg shadow-orange-500/40 flex items-center justify-center transition transform hover:scale-105 active:scale-95 no-print">
+    <i data-lucide="plus" class="w-7 h-7"></i>
+  </button>
+
+  <!-- MODAL TUTUP KAS HARIAN (CLOSING) -->
+  <div id="closing-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[92vh] overflow-y-auto animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="calculator" class="w-4 h-4 text-bri"></i> Tutup Kas Harian
+          </h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Cocokkan saldo kas laci sistem dengan uang fisik</p>
+        </div>
+        <button onclick="closeClosingModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Tanggal Rekap</label>
+          <input type="date" id="closing-date" onchange="renderClosingModal()" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700">
+            <span class="text-slate-500 dark:text-slate-400 block">Transaksi Hari Ini</span>
+            <span id="cl-count" class="text-base font-extrabold text-slate-900 dark:text-white">0 tx</span>
+          </div>
+          <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20">
+            <span class="text-emerald-700 dark:text-emerald-300 block">Laba Bersih Hari Ini</span>
+            <span id="cl-profit" class="text-base font-extrabold text-emerald-700 dark:text-emerald-400">Rp 0</span>
+          </div>
+          <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200/70 dark:border-blue-500/20">
+            <span class="text-bri dark:text-blue-300 block">Kas Laci (Sistem)</span>
+            <span id="cl-system-cash" class="text-sm font-extrabold text-bri-dark dark:text-blue-300">Rp 0</span>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20">
+            <span class="text-rose-700 dark:text-rose-300 block">Kasbon Hari Ini</span>
+            <span id="cl-kasbon" class="text-sm font-extrabold text-rose-600 dark:text-rose-400">Rp 0</span>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Hitung Uang Fisik di Laci (Rp)</label>
+          <input type="number" id="closing-physical" oninput="updateClosingDiff()" min="0" step="1000" placeholder="Masukkan hasil hitung uang tunai..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold outline-none focus:border-bri">
+        </div>
+
+        <div id="closing-diff-box" class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-center">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Selisih (Fisik − Sistem)</span>
+          <div id="closing-diff-val" class="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">-</div>
+          <p id="closing-diff-note" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Masukkan jumlah uang fisik di atas untuk mengecek.</p>
+        </div>
+
+        <button onclick="copyClosingWA()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition flex items-center justify-center gap-2">
+          <i data-lucide="share-2" class="w-4 h-4"></i> Salin Laporan Tutup Kas (WA)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CATAT / EDIT TRANSAKSI -->
+  <div id="tx-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md max-h-[92vh] overflow-y-auto animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 id="tx-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Catat Transaksi Baru</h3>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Saldo kas laci &amp; rekening otomatis terhitung</p>
+        </div>
+        <button onclick="closeTxModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitTx(event)" class="p-6 space-y-4">
+        <input type="hidden" id="tx-edit-id" value="">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Jenis Layanan</label>
+          <select id="tx-type" onchange="handleTxTypeHint()" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri">
+            <option value="Tarik Tunai">Tarik Tunai</option>
+            <option value="Transfer">Transfer</option>
+            <option value="Setor Tunai">Setor Tunai</option>
+            <option value="PPOB">PPOB / Tagihan</option>
+            <option value="Top-Up E-Wallet">Top-Up E-Wallet</option>
+            <option value="Pindah Saldo (Laci → Bank)">Pindah Saldo (Laci → Bank)</option>
+            <option value="Pindah Saldo (Bank → Laci)">Pindah Saldo (Bank → Laci)</option>
+          </select>
+        </div>
+        <div id="tx-hint" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-2"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nominal (Rp)</label>
+            <input type="number" id="tx-amount" oninput="autoFillFee()" min="1000" step="500" placeholder="500000" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold outline-none focus:border-bri">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Fee Admin Agen (Rp)</label>
+            <input type="number" id="tx-fee" min="0" step="500" placeholder="5000" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-bold outline-none focus:border-bri">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Potongan Bank (Opsional)</label>
+            <input type="number" id="tx-bank-fee" min="0" step="100" value="0" placeholder="0" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-amber-600 dark:text-amber-400 font-bold outline-none focus:border-bri">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Status Pembayaran</label>
+            <select id="tx-status" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white font-semibold outline-none focus:border-bri">
+              <option value="Lunas">Lunas</option>
+              <option value="Kasbon">Kasbon (Belum Bayar)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Keterangan / Nama Pelanggan</label>
+          <input type="text" id="tx-note" placeholder="Contoh: Ibu Siti - Listrik PLN" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Tanggal Transaksi</label>
+            <input type="date" id="tx-date" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Waktu (WIB)</label>
+            <input type="time" id="tx-time" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-bri">
+          </div>
+        </div>
+        <div class="pt-2 flex items-center gap-3">
+          <button type="button" onclick="closeTxModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition">Batal</button>
+          <button type="submit" id="tx-submit-btn" class="flex-1 py-2.5 rounded-xl bg-bri hover:bg-bri-dark text-white text-sm font-bold shadow-md shadow-blue-900/20 transition">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ATUR MODAL AWAL & PROFIL AGEN -->
+  <div id="capital-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-sm animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Modal Awal &amp; Profil Agen</h3>
+        <button onclick="closeCapitalModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveCapital(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Nama Agen / Outlet (untuk Struk)</label>
+          <input type="text" id="agent-name-input" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white outline-none focus:border-bri">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Modal Awal Kas Laci (Rp)</label>
+          <input type="number" id="cap-cash-input" min="0" step="1000" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none focus:border-bri">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Modal Awal Rekening / EDC (Rp)</label>
+          <input type="number" id="cap-bank-input" min="0" step="1000" required class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold text-slate-900 dark:text-white outline-none focus:border-bri">
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-bri hover:bg-bri-dark text-white text-sm font-bold shadow transition">Simpan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW STRUK THERMAL + KIRIM WA -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xs overflow-hidden animate-fade-in">
+      <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-bri"></i> Struk Thermal (58mm)</h3>
+        <button onclick="closeReceiptModal()" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-4 bg-slate-100 dark:bg-slate-950 flex justify-center">
+        <div id="receipt-preview" class="bg-white text-slate-900 w-[230px] p-4 rounded-md shadow-inner font-mono text-[11px] leading-relaxed border border-dashed border-slate-300"></div>
+      </div>
+      <div class="px-4 pt-3 pb-1">
+        <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">No. WA Pelanggan (opsional)</label>
+        <input type="tel" id="wa-phone-input" placeholder="Contoh: 081234567890" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:border-emerald-500">
+      </div>
+      <div class="p-4 flex items-center gap-2">
+        <button onclick="copyReceiptText()" title="Salin Teks" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Salin</button>
+        <button onclick="sendReceiptWA()" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white shadow transition">Kirim WA</button>
+        <button onclick="printReceipt()" class="flex-1 py-2 rounded-xl bg-bri hover:bg-bri-dark text-xs font-bold text-white shadow transition">Cetak</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KONFIRMASI -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-xs p-6 text-center animate-fade-in">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/15 text-rose-500 mx-auto flex items-center justify-center mb-3"><i data-lucide="alert-triangle" class="w-6 h-6"></i></div>
+      <h3 id="confirm-title" class="text-base font-bold text-slate-900 dark:text-white">Konfirmasi</h3>
+      <p id="confirm-msg" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5"></p>
+      <div class="mt-5 flex items-center gap-2.5">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">Batal</button>
+        <button id="confirm-ok-btn" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow">Ya</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_TX = 'bukubrilink_tx_v2';
+    const KEY_CAP = 'bukubrilink_cap_v2';
+    const KEY_THEME = 'bukubrilink_theme_v2';
+    const KEY_AGENT = 'bukubrilink_agent_v1';
+    const KEY_NOTIF = 'bukubrilink_notif_v1';
+
+    const SERVICE_COLORS = {
+      'Tarik Tunai': '#10B981', 'Transfer': '#4F46E5', 'Setor Tunai': '#0EA5E9',
+      'PPOB': '#F59E0B', 'Top-Up E-Wallet': '#EC4899',
+      'Pindah Saldo (Laci → Bank)': '#64748B', 'Pindah Saldo (Bank → Laci)': '#94A3B8'
+    };
+
+    const SERVICE_BADGES = {
+      'Tarik Tunai': 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+      'Transfer': 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+      'Setor Tunai': 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+      'PPOB': 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+      'Top-Up E-Wallet': 'bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-500/15 dark:text-pink-300 dark:border-pink-500/30',
+      'Pindah Saldo (Laci → Bank)': 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600',
+      'Pindah Saldo (Bank → Laci)': 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700/40 dark:text-slate-300 dark:border-slate-600'
+    };
+
+    const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+    let state = { agentName: 'Agen BRILink Berkah', capital: { cash: 12000000, bank: 28000000 }, transactions: [] };
+    let notifications = [];
+    let distChart = null, trendChart = null, confirmCallback = null, activeReceiptTx = null, deferredPrompt = null;
+
+    const getCurrentMonthStr = () => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    };
+    const getTodayStr = () => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    };
+    const getNetProfit = (tx) => tx.type.startsWith('Pindah Saldo') ? 0 : ((Number(tx.fee) || 0) - (Number(tx.bankFee) || 0));
+
+    const formatRp = (n) => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+    const formatRpShort = (n) => {
+      const val = Number(n) || 0;
+      if (val >= 1000000) return (val / 1000000).toFixed(val % 1000000 === 0 ? 0 : 1) + ' jt';
+      if (val >= 1000) return (val / 1000).toFixed(0) + ' rb';
+      return val;
+    };
+    const formatDateID = (iso) => {
+      const d = new Date(iso + 'T00:00:00');
+      return isNaN(d.getTime()) ? iso : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    };
+    const isCashOutType = (type) => type === 'Tarik Tunai' || type === 'Pindah Saldo (Bank → Laci)';
+
+    function getSeedData() {
+      const today = getTodayStr();
+      return [
+        { id: 's1', date: today, time: '16:40', type: 'Tarik Tunai', amount: 1500000, fee: 10000, bankFee: 0, status: 'Lunas', note: 'Pak Hendra (Tarik ATM)' },
+        { id: 's2', date: today, time: '14:25', type: 'Transfer', amount: 2500000, fee: 12000, bankFee: 2500, status: 'Lunas', note: 'Bu Ani ke BCA' },
+        { id: 's3', date: today, time: '11:10', type: 'Setor Tunai', amount: 1800000, fee: 10000, bankFee: 0, status: 'Lunas', note: 'Warung Berkah' },
+        { id: 's4', date: today, time: '10:15', type: 'PPOB', amount: 450000, fee: 4000, bankFee: 1000, status: 'Kasbon', note: 'Token Listrik Ibu Siti' },
+        { id: 's5', date: today, time: '09:05', type: 'Top-Up E-Wallet', amount: 600000, fee: 5000, bankFee: 500, status: 'Lunas', note: 'Dina (DANA & ShopeePay)' }
+      ];
+    }
+
+    function loadData() {
+      try {
+        const cap = localStorage.getItem(KEY_CAP), tx = localStorage.getItem(KEY_TX), ag = localStorage.getItem(KEY_AGENT), nf = localStorage.getItem(KEY_NOTIF);
+        if (ag) state.agentName = ag;
+        if (cap) state.capital = JSON.parse(cap);
+        if (tx) state.transactions = JSON.parse(tx).map(t => ({ bankFee: 0, status: 'Lunas', ...t }));
+        else { state.transactions = getSeedData(); saveData(); }
+        if (nf) notifications = JSON.parse(nf);
+        else {
+          notifications = state.transactions.slice(0, 3).map((t, i) => ({
+            id: 'nf-seed-' + i,
+            title: `${t.type} • ${formatRp(t.amount)}`,
+            detail: `${t.note || 'Pelanggan Umum'} (${t.status || 'Lunas'})`,
+            timestamp: `${t.date} ${t.time || '00:00'} WIB`,
+            read: i > 0
+          }));
+          saveNotifications();
+        }
+      } catch { state.transactions = getSeedData(); notifications = []; }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(KEY_AGENT, state.agentName);
+        localStorage.setItem(KEY_CAP, JSON.stringify(state.capital));
+        localStorage.setItem(KEY_TX, JSON.stringify(state.transactions));
+      } catch { toast('Gagal menyimpan data lokal', 'error'); }
+    }
+
+    function saveNotifications() {
+      try { localStorage.setItem(KEY_NOTIF, JSON.stringify(notifications)); } catch {}
+      renderNotifications();
+    }
+
+    function pushTxNotification(actionLabel, tx) {
+      const now = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${tx.date} ${tx.time || `${pad(now.getHours())}:${pad(now.getMinutes())}`} WIB`;
+      notifications.unshift({
+        id: 'nf-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        title: `${actionLabel}: ${tx.type} (${formatRp(tx.amount)})`,
+        detail: `${tx.note || 'Pelanggan Umum'} • ${tx.status || 'Lunas'} • Laba ${formatRp(getNetProfit(tx))}`,
+        timestamp: stamp,
+        read: false
+      });
+      if (notifications.length > 100) notifications = notifications.slice(0, 100);
+      saveNotifications();
+    }
+
+    function renderNotifications() {
+      const badge = document.getElementById('notif-badge');
+      const sub = document.getElementById('notif-subtitle');
+      const list = document.getElementById('notif-list');
+      const unread = notifications.filter(n => !n.read).length;
+
+      if (unread > 0) {
+        badge.textContent = unread > 99 ? '99+' : unread;
+        badge.classList.remove('hidden'); badge.classList.add('inline-flex');
+      } else {
+        badge.classList.add('hidden'); badge.classList.remove('inline-flex');
+      }
+      sub.textContent = `${unread} belum dibaca dari ${notifications.length} notifikasi`;
+
+      if (!notifications.length) {
+        list.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">Belum ada notifikasi transaksi.</div>`;
+        return;
+      }
+
+      list.innerHTML = notifications.map(n => `
+        <div class="p-3.5 flex items-start gap-3 transition ${n.read ? 'bg-white dark:bg-slate-900 opacity-75' : 'bg-blue-50/60 dark:bg-blue-500/10'}">
+          <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${n.read ? 'bg-slate-300 dark:bg-slate-600' : 'bg-bri'}"></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-slate-900 dark:text-white leading-snug">${n.title}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${n.detail}</p>
+            <p class="text-[10px] text-slate-400 mt-1">${n.timestamp}</p>
+            <div class="mt-2 flex items-center gap-2">
+              ${!n.read ? `<button onclick="markNotifRead('${n.id}')" class="px-2 py-1 rounded-md bg-blue-100 dark:bg-blue-500/20 text-bri dark:text-blue-300 text-[10px] font-bold hover:bg-blue-200 transition">Tandai sudah baca</button>` : `<span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Sudah dibaca</span>`}
+              <button onclick="deleteNotif('${n.id}')" class="px-2 py-1 rounded-md bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-bold hover:bg-rose-100 transition">Hapus</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleNotifPanel() {
+      document.getElementById('menu-dropdown').classList.add('hidden');
+      document.getElementById('notif-panel').classList.toggle('hidden');
+      renderNotifications();
+    }
+    function markNotifRead(id) { const item = notifications.find(n => n.id === id); if (item) { item.read = true; saveNotifications(); } }
+    function markAllNotifsRead() { notifications.forEach(n => n.read = true); saveNotifications(); toast('Semua notifikasi ditandai sudah baca', 'info'); }
+    function deleteNotif(id) { notifications = notifications.filter(n => n.id !== id); saveNotifications(); toast('Notifikasi dihapus', 'info'); }
+    function clearAllNotifs() { notifications = []; saveNotifications(); toast('Semua notifikasi dihapus', 'info'); }
+
+    function applyTheme(theme) {
+      const html = document.documentElement, icon = document.getElementById('theme-icon');
+      if (theme === 'dark') { html.classList.add('dark'); icon.setAttribute('data-lucide', 'sun'); }
+      else { html.classList.remove('dark'); icon.setAttribute('data-lucide', 'moon'); }
+      lucide.createIcons();
+    }
+    function toggleDarkMode() { const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem(KEY_THEME, next); applyTheme(next); renderCharts(); }
+
+    function calculateBalances(transactions) {
+      let cashBal = Number(state.capital.cash) || 0;
+      let bankBal = Number(state.capital.bank) || 0;
+      let totalKasbon = 0;
+
+      transactions.forEach(tx => {
+        const amt = Number(tx.amount) || 0;
+        const fee = Number(tx.fee) || 0;
+        const bankFee = Number(tx.bankFee) || 0;
+        const isKasbon = tx.status === 'Kasbon';
+
+        if (tx.type === 'Tarik Tunai') {
+          if (!isKasbon) cashBal = cashBal - amt + fee;
+          else { cashBal -= amt; totalKasbon += fee; }
+          bankBal = bankBal + amt - bankFee;
+        } else if (tx.type === 'Pindah Saldo (Laci → Bank)') {
+          cashBal -= amt;
+          bankBal = bankBal + amt - bankFee;
+        } else if (tx.type === 'Pindah Saldo (Bank → Laci)') {
+          cashBal += amt;
+          bankBal = bankBal - amt - bankFee;
+        } else {
+          if (isKasbon) {
+            totalKasbon += (amt + fee);
+          } else {
+            cashBal = cashBal + amt + fee;
+          }
+          bankBal = bankBal - amt - bankFee;
+        }
+      });
+      return { cashBal, bankBal, totalKasbon };
+    }
+
+    function renderAll() {
+      const activeMonth = document.getElementById('active-month').value || getCurrentMonthStr();
+      document.getElementById('print-period').textContent = activeMonth;
+      document.getElementById('print-date').textContent = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+      const { cashBal, bankBal, totalKasbon } = calculateBalances(state.transactions);
+      const monthTxs = state.transactions.filter(tx => (tx.date || '').slice(0, 7) === activeMonth);
+      let profitMonth = 0, volumeMonth = 0, kasMasuk = 0, kasKeluar = 0;
+      monthTxs.forEach(tx => {
+        const amt = Number(tx.amount) || 0, fee = Number(tx.fee) || 0;
+        if (!tx.type.startsWith('Pindah Saldo')) { profitMonth += getNetProfit(tx); volumeMonth += amt; }
+        if (isCashOutType(tx.type)) kasKeluar += amt; else if (tx.status !== 'Kasbon') kasMasuk += amt + fee;
+      });
+      document.getElementById('kpi-cash').textContent = formatRp(cashBal);
+      document.getElementById('kpi-bank').textContent = formatRp(bankBal);
+      document.getElementById('kpi-profit').textContent = formatRp(profitMonth);
+      document.getElementById('kpi-kasbon').textContent = formatRp(totalKasbon);
+      document.getElementById('kpi-tx-count').textContent = monthTxs.length;
+      document.getElementById('kpi-volume').textContent = formatRpShort(volumeMonth);
+      document.getElementById('dist-in-total').textContent = formatRp(kasMasuk);
+      document.getElementById('dist-out-total').textContent = formatRp(kasKeluar);
+      document.getElementById('donut-center-count').textContent = monthTxs.length;
+      document.getElementById('history-subtitle').textContent = `Menampilkan transaksi periode ${activeMonth}`;
+      renderCharts(monthTxs, activeMonth);
+      renderHistory();
+      renderNotifications();
+      lucide.createIcons();
+    }
+
+    function renderCharts(monthTxsArg, activeMonthArg) {
+      const activeMonth = activeMonthArg || document.getElementById('active-month').value || getCurrentMonthStr();
+      const monthTxs = monthTxsArg || state.transactions.filter(tx => (tx.date || '').slice(0, 7) === activeMonth);
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? '#1E293B' : '#F1F5F9', tickColor = isDark ? '#94A3B8' : '#64748B';
+      const countMap = {}; monthTxs.forEach(tx => { countMap[tx.type] = (countMap[tx.type] || 0) + 1; });
+      const labels = Object.keys(countMap), values = Object.values(countMap), colors = labels.map(l => SERVICE_COLORS[l] || '#94A3B8');
+      const ctxDist = document.getElementById('distChart').getContext('2d');
+      if (distChart) distChart.destroy();
+      distChart = new Chart(ctxDist, { type: 'doughnut', data: { labels: labels.length ? labels : ['Kosong'], datasets: [{ data: values.length ? values : [1], backgroundColor: colors.length ? colors : [isDark ? '#1E293B' : '#E2E8F0'], borderWidth: 2, borderColor: isDark ? '#0F172A' : '#FFFFFF' }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } } });
+      const legendEl = document.getElementById('dist-legend');
+      if (!labels.length) legendEl.innerHTML = `<p class="text-slate-400 text-center sm:text-left">Belum ada transaksi pada bulan ini.</p>`;
+      else { const total = values.reduce((a, b) => a + b, 0); legendEl.innerHTML = labels.map((l, i) => `<div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${colors[i]}"></span><span class="text-slate-600 dark:text-slate-300 truncate">${l}</span></div><span class="font-bold text-slate-900 dark:text-white shrink-0">${Math.round((values[i] / total) * 100)}%</span></div>`).join(''); }
+      const year = activeMonth.slice(0, 4), inMonthly = Array(12).fill(0), outMonthly = Array(12).fill(0);
+      state.transactions.forEach(tx => { if (!tx.date || !tx.date.startsWith(year)) return; const mIdx = parseInt(tx.date.slice(5, 7), 10) - 1; if (mIdx >= 0 && mIdx < 12) { const amt = Number(tx.amount) || 0, fee = Number(tx.fee) || 0; if (isCashOutType(tx.type)) outMonthly[mIdx] += amt; else if (tx.status !== 'Kasbon') inMonthly[mIdx] += amt + fee; } });
+      const ctxTrend = document.getElementById('trendChart').getContext('2d');
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(ctxTrend, { type: 'line', data: { labels: MONTHS_ID, datasets: [{ label: 'Pemasukan / Kas Masuk', data: inMonthly, borderColor: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.10)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: isDark ? '#0F172A' : '#FFFFFF', pointBorderColor: '#10B981', pointBorderWidth: 2.5 }, { label: 'Pengeluaran / Kas Keluar', data: outMonthly, borderColor: '#F43F5E', backgroundColor: 'rgba(244, 63, 94, 0.08)', borderWidth: 2.5, fill: true, tension: 0.4, pointRadius: 4, pointBackgroundColor: isDark ? '#0F172A' : '#FFFFFF', pointBorderColor: '#F43F5E', pointBorderWidth: 2.5 }] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatRp(ctx.raw)}` } } }, scales: { x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 11 } } }, y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 }, callback: (val) => val === 0 ? '0' : formatRpShort(val) } } } } });
+    }
+
+    function renderHistory() {
+      const activeMonth = document.getElementById('active-month').value || getCurrentMonthStr();
+      const q = (document.getElementById('filter-search').value || '').toLowerCase();
+      const type = document.getElementById('filter-type').value;
+      const status = document.getElementById('filter-status').value;
+
+      const filtered = state.transactions
+        .filter(tx => (tx.date || '').slice(0, 7) === activeMonth)
+        .filter(tx => type === 'all' || tx.type === type)
+        .filter(tx => status === 'all' || (tx.status || 'Lunas') === status)
+        .filter(tx => (tx.note || '').toLowerCase().includes(q) || (tx.type || '').toLowerCase().includes(q))
+        .sort((a, b) => new Date(`${b.date}T${b.time || '00:00'}:00`) - new Date(`${a.date}T${a.time || '00:00'}:00`));
+
+      const tbody = document.getElementById('history-tbody'), empty = document.getElementById('history-empty');
+      if (!filtered.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+      empty.classList.add('hidden');
+      tbody.innerHTML = filtered.map(tx => {
+        const badgeClass = SERVICE_BADGES[tx.type] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const isOut = isCashOutType(tx.type);
+        const isKasbon = tx.status === 'Kasbon';
+        const net = getNetProfit(tx);
+        const bankFeeText = (Number(tx.bankFee) || 0) > 0 ? `<div class="text-[10px] text-amber-600 dark:text-amber-400">Pot. Bank -${formatRp(tx.bankFee)}</div>` : '';
+
+        return `<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition ${isKasbon ? 'bg-rose-50/30 dark:bg-rose-950/15' : ''}">
+          <td class="py-3.5 px-5 whitespace-nowrap">
+            <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">${formatDateID(tx.date)}</div>
+            <div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 inline-flex items-center gap-1"><i data-lucide="clock" class="w-3 h-3"></i> ${tx.time || '00:00'} WIB</div>
+          </td>
+          <td class="py-3.5 px-5"><span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass} whitespace-nowrap">${tx.type}</span></td>
+          <td class="py-3.5 px-5">
+            <div class="text-slate-800 dark:text-slate-200 font-medium">${tx.note || '-'}</div>
+            <span class="inline-flex mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold ${isKasbon ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'}">${isKasbon ? 'KASBON / BELUM LUNAS' : 'LUNAS'}</span>
+          </td>
+          <td class="py-3.5 px-5 text-right font-bold whitespace-nowrap ${isOut ? 'text-rose-500 dark:text-rose-400' : 'text-slate-900 dark:text-white'}">${isOut ? '-' : '+'}${formatRp(tx.amount)}</td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap">
+            <div class="font-bold text-emerald-600 dark:text-emerald-400">+${formatRp(net)}</div>
+            ${bankFeeText}
+          </td>
+          <td class="py-3.5 px-5 text-center no-print whitespace-nowrap">
+            ${isKasbon ? `<button onclick="markAsPaid('${tx.id}')" title="Lunasi Kasbon" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 transition"><i data-lucide="check-circle-2" class="w-4 h-4"></i></button>` : ''}
+            <button onclick="openReceiptModal('${tx.id}')" title="Struk Thermal / WA" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 transition"><i data-lucide="receipt" class="w-4 h-4"></i></button>
+            <button onclick="openEditTxModal('${tx.id}')" title="Edit" class="p-1.5 rounded-lg text-slate-400 hover:text-bri hover:bg-blue-50 dark:hover:bg-blue-500/15 transition"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+            <button onclick="askDeleteTx('${tx.id}')" title="Hapus" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </td>
+        </tr>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function markAsPaid(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      openConfirm('Lunasi Kasbon?', `Tandai transaksi ${tx.note || tx.type} sebesar ${formatRp(tx.amount + tx.fee)} sebagai LUNAS? Saldo Kas Laci otomatis bertambah.`, () => {
+        tx.status = 'Lunas';
+        pushTxNotification('Lunas', tx);
+        saveData();
+        renderAll();
+        toast('Kasbon dilunasi! Saldo laci bertambah.', 'success');
+      });
+    }
+
+    // TUTUP KAS HARIAN (CLOSING)
+    let currentClosingData = { date: '', count: 0, profit: 0, systemCash: 0, kasbon: 0 };
+    function openClosingModal() {
+      document.getElementById('closing-date').value = getTodayStr();
+      document.getElementById('closing-physical').value = '';
+      renderClosingModal();
+      const m = document.getElementById('closing-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeClosingModal() {
+      const m = document.getElementById('closing-modal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function renderClosingModal() {
+      const dateStr = document.getElementById('closing-date').value || getTodayStr();
+      const dayTxs = state.transactions.filter(t => t.date === dateStr);
+      const profit = dayTxs.reduce((s, t) => s + getNetProfit(t), 0);
+      const kasbon = dayTxs.filter(t => t.status === 'Kasbon').reduce((s, t) => s + (Number(t.amount) || 0) + (Number(t.fee) || 0), 0);
+      const { cashBal } = calculateBalances(state.transactions);
+
+      currentClosingData = { date: dateStr, count: dayTxs.length, profit, systemCash: cashBal, kasbon };
+      document.getElementById('cl-count').textContent = `${dayTxs.length} tx`;
+      document.getElementById('cl-profit').textContent = formatRp(profit);
+      document.getElementById('cl-system-cash').textContent = formatRp(cashBal);
+      document.getElementById('cl-kasbon').textContent = formatRp(kasbon);
+      updateClosingDiff();
+    }
+    function updateClosingDiff() {
+      const raw = document.getElementById('closing-physical').value;
+      const box = document.getElementById('closing-diff-box');
+      const valEl = document.getElementById('closing-diff-val');
+      const noteEl = document.getElementById('closing-diff-note');
+      if (raw === '') {
+        box.className = 'p-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-center';
+        valEl.className = 'text-xl font-extrabold text-slate-900 dark:text-white mt-0.5';
+        valEl.textContent = '-';
+        noteEl.textContent = 'Masukkan jumlah uang fisik di atas untuk mengecek.';
+        return;
+      }
+      const diff = (Number(raw) || 0) - currentClosingData.systemCash;
+      if (diff === 0) {
+        box.className = 'p-4 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-center border border-emerald-200 dark:border-emerald-500/30';
+        valEl.className = 'text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5';
+        valEl.textContent = 'Rp 0 (PAS)';
+        noteEl.textContent = 'Cocok! Uang fisik sesuai dengan catatan sistem.';
+      } else if (diff > 0) {
+        box.className = 'p-4 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-center border border-sky-200 dark:border-sky-500/30';
+        valEl.className = 'text-xl font-extrabold text-sky-700 dark:text-sky-400 mt-0.5';
+        valEl.textContent = `+${formatRp(diff)}`;
+        noteEl.textContent = 'Uang fisik lebih banyak dari saldo sistem.';
+      } else {
+        box.className = 'p-4 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-center border border-rose-200 dark:border-rose-500/30';
+        valEl.className = 'text-xl font-extrabold text-rose-600 dark:text-rose-400 mt-0.5';
+        valEl.textContent = `-${formatRp(Math.abs(diff))}`;
+        noteEl.textContent = 'Uang fisik kurang dari saldo sistem. Cek kembali transaksi.';
+      }
+    }
+    function copyClosingWA() {
+      const physical = document.getElementById('closing-physical').value || 0;
+      const diff = (Number(physical) || 0) - currentClosingData.systemCash;
+      const txt = `*LAPORAN TUTUP KAS — ${state.agentName}*\nTanggal: ${formatDateID(currentClosingData.date)}\nJumlah Transaksi: ${currentClosingData.count} tx\nLaba Bersih Hari Ini: ${formatRp(currentClosingData.profit)}\nKasbon Belum Lunas: ${formatRp(currentClosingData.kasbon)}\n------------------------\nKas Laci Sistem: ${formatRp(currentClosingData.systemCash)}\nKas Fisik Laci: ${formatRp(physical)}\nSelisih: ${diff >= 0 ? '+' : '-'}${formatRp(Math.abs(diff))}`;
+      navigator.clipboard?.writeText(txt);
+      toast('Laporan Tutup Kas disalin untuk WA!', 'success');
+    }
+
+    // STRUK THERMAL + WHATSAPP
+    function buildReceiptText(t) {
+      const total = (Number(t.amount) || 0) + (Number(t.fee) || 0);
+      return `*${state.agentName}*\nStruk Transaksi\nTanggal: ${t.date} ${t.time || '00:00'} WIB\nLayanan: ${t.type}\nStatus: ${t.status || 'Lunas'}\nKeterangan: ${t.note || '-'}\nNominal: ${formatRp(t.amount)}\nFee Admin: ${formatRp(t.fee)}\n*Total: ${formatRp(total)}*\n\nTerima kasih atas kepercayaan Anda.`;
+    }
+    function buildReceiptHTML(tx) {
+      const total = (Number(tx.amount) || 0) + (Number(tx.fee) || 0);
+      return `<div style="text-align:center;font-weight:700;font-size:13px;">${state.agentName}</div><div style="text-align:center;color:#555;margin-bottom:6px;">STRUK TRANSAKSI AGEN</div><div style="border-top:1px dashed #000;margin:6px 0;"></div><div>Tgl : ${tx.date} ${tx.time || '00:00'} WIB</div><div>No  : ${tx.id.toUpperCase()}</div><div>Ket : ${tx.note || '-'}</div><div>Sts : <b>${(tx.status || 'Lunas').toUpperCase()}</b></div><div style="border-top:1px dashed #000;margin:6px 0;"></div><div style="display:flex;justify-content:space-between;"><span>Layanan</span><span>${tx.type}</span></div><div style="display:flex;justify-content:space-between;"><span>Nominal</span><span>${formatRp(tx.amount)}</span></div><div style="display:flex;justify-content:space-between;"><span>Fee Admin</span><span>${formatRp(tx.fee)}</span></div><div style="border-top:1px dashed #000;margin:6px 0;"></div><div style="display:flex;justify-content:space-between;font-weight:700;"><span>TOTAL</span><span>${formatRp(total)}</span></div><div style="border-top:1px dashed #000;margin:8px 0;"></div><div style="text-align:center;font-size:10px;">Terima kasih atas kepercayaan Anda.</div>`;
+    }
+    function openReceiptModal(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      activeReceiptTx = tx;
+      document.getElementById('wa-phone-input').value = '';
+      document.getElementById('receipt-preview').innerHTML = buildReceiptHTML(tx);
+      const m = document.getElementById('receipt-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeReceiptModal() { const m = document.getElementById('receipt-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function printReceipt() { if (!activeReceiptTx) return; document.getElementById('receipt-print-container').innerHTML = buildReceiptHTML(activeReceiptTx); document.body.classList.add('printing-receipt'); window.print(); setTimeout(() => document.body.classList.remove('printing-receipt'), 500); }
+    function copyReceiptText() { if (!activeReceiptTx) return; navigator.clipboard?.writeText(buildReceiptText(activeReceiptTx)); toast('Teks struk disalin!', 'success'); }
+    function sendReceiptWA() {
+      if (!activeReceiptTx) return;
+      let phone = (document.getElementById('wa-phone-input').value || '').replace(/\D/g, '');
+      if (phone.startsWith('0')) phone = '62' + phone.slice(1);
+      const msg = encodeURIComponent(buildReceiptText(activeReceiptTx));
+      const url = phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+      window.open(url, '_blank');
+    }
+
+    // FORM TRANSAKSI
+    function openTxModal() {
+      const now = new Date(), pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('tx-edit-id').value = '';
+      document.getElementById('tx-modal-title').textContent = 'Catat Transaksi Baru';
+      document.getElementById('tx-submit-btn').textContent = 'Simpan';
+      document.getElementById('tx-type').value = 'Tarik Tunai';
+      document.getElementById('tx-date').value = getTodayStr();
+      document.getElementById('tx-time').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      document.getElementById('tx-amount').value = '';
+      document.getElementById('tx-fee').value = '';
+      document.getElementById('tx-bank-fee').value = '0';
+      document.getElementById('tx-status').value = 'Lunas';
+      document.getElementById('tx-note').value = '';
+      handleTxTypeHint();
+      const m = document.getElementById('tx-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function openEditTxModal(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('tx-edit-id').value = tx.id;
+      document.getElementById('tx-modal-title').textContent = 'Edit Transaksi';
+      document.getElementById('tx-submit-btn').textContent = 'Simpan Perubahan';
+      document.getElementById('tx-type').value = tx.type;
+      document.getElementById('tx-amount').value = tx.amount;
+      document.getElementById('tx-fee').value = tx.fee;
+      document.getElementById('tx-bank-fee').value = tx.bankFee || 0;
+      document.getElementById('tx-status').value = tx.status || 'Lunas';
+      document.getElementById('tx-note').value = tx.note || '';
+      document.getElementById('tx-date').value = tx.date;
+      document.getElementById('tx-time').value = tx.time || '00:00';
+      handleTxTypeHint(true);
+      const m = document.getElementById('tx-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeTxModal() { const m = document.getElementById('tx-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function handleTxTypeHint(skipAutoFee = false) {
+      const type = document.getElementById('tx-type').value, hint = document.getElementById('tx-hint');
+      if (type === 'Tarik Tunai') { hint.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200/70 dark:border-rose-500/20 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-2'; hint.innerHTML = `<i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i><span><b>Tarik Tunai:</b> Kas Laci berkurang &amp; Rekening/EDC bertambah.</span>`; }
+      else if (type.startsWith('Pindah Saldo')) { hint.className = 'p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[11px] text-slate-700 dark:text-slate-300 flex items-start gap-2'; hint.innerHTML = `<i data-lucide="arrow-left-right" class="w-4 h-4 shrink-0 mt-0.5"></i><span><b>${type}:</b> Mutasi internal antar saldo (tidak dihitung sebagai laba).</span>`; }
+      else { hint.className = 'p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 text-[11px] text-emerald-700 dark:text-emerald-300 flex items-start gap-2'; hint.innerHTML = `<i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i><span><b>${type}:</b> Kas Laci bertambah (jika Lunas), Rekening/EDC berkurang.</span>`; }
+      if (!skipAutoFee) autoFillFee();
+      lucide.createIcons();
+    }
+    function autoFillFee() {
+      const type = document.getElementById('tx-type').value;
+      if (type.startsWith('Pindah Saldo')) { document.getElementById('tx-fee').value = 0; return; }
+      const amt = Number(document.getElementById('tx-amount').value) || 0;
+      document.getElementById('tx-fee').value = amt > 0 ? (amt <= 500000 ? 5000 : amt <= 1000000 ? 7000 : amt <= 2500000 ? 10000 : 15000) : '';
+    }
+
+    function submitTx(e) {
+      e.preventDefault();
+      const editId = document.getElementById('tx-edit-id').value;
+      const payload = {
+        id: editId || ('tx-' + Date.now()),
+        type: document.getElementById('tx-type').value,
+        amount: Number(document.getElementById('tx-amount').value) || 0,
+        fee: Number(document.getElementById('tx-fee').value) || 0,
+        bankFee: Number(document.getElementById('tx-bank-fee').value) || 0,
+        status: document.getElementById('tx-status').value || 'Lunas',
+        note: document.getElementById('tx-note').value.trim() || 'Pelanggan Umum',
+        date: document.getElementById('tx-date').value,
+        time: document.getElementById('tx-time').value || '00:00'
+      };
+      if (editId) {
+        const idx = state.transactions.findIndex(t => t.id === editId);
+        if (idx !== -1) state.transactions[idx] = payload;
+        pushTxNotification('Diubah', payload);
+        toast('Perubahan disimpan!', 'success');
+      } else {
+        state.transactions.unshift(payload);
+        pushTxNotification('Baru', payload);
+        toast(`Transaksi ${payload.type} dicatat!`, 'success');
+      }
+      saveData(); closeTxModal(); renderAll();
+    }
+
+    function openCapitalModal() { document.getElementById('agent-name-input').value = state.agentName; document.getElementById('cap-cash-input').value = state.capital.cash; document.getElementById('cap-bank-input').value = state.capital.bank; const m = document.getElementById('capital-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeCapitalModal() { const m = document.getElementById('capital-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+    function saveCapital(e) { e.preventDefault(); state.agentName = document.getElementById('agent-name-input').value.trim() || 'Agen BRILink'; state.capital.cash = Number(document.getElementById('cap-cash-input').value) || 0; state.capital.bank = Number(document.getElementById('cap-bank-input').value) || 0; saveData(); closeCapitalModal(); renderAll(); toast('Profil & modal awal diperbarui', 'success'); }
+
+    function openConfirm(title, msg, onOk) { document.getElementById('confirm-title').textContent = title; document.getElementById('confirm-msg').textContent = msg; confirmCallback = onOk; const m = document.getElementById('confirm-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+    function closeConfirmModal() { const m = document.getElementById('confirm-modal'); m.classList.add('hidden'); m.classList.remove('flex'); confirmCallback = null; }
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => { if (confirmCallback) confirmCallback(); closeConfirmModal(); });
+
+    function askDeleteTx(id) {
+      const target = state.transactions.find(t => t.id === id);
+      openConfirm('Hapus Transaksi?', 'Saldo otomatis dihitung ulang.', () => {
+        state.transactions = state.transactions.filter(t => t.id !== id);
+        if (target) pushTxNotification('Dihapus', target);
+        saveData(); renderAll(); toast('Transaksi dihapus', 'info');
+      });
+    }
+    function askResetData() { openConfirm('Reset Data Contoh?', 'Kembalikan ke data simulasi awal.', () => { state.capital = { cash: 12000000, bank: 28000000 }; state.transactions = getSeedData(); saveData(); renderAll(); toast('Data direset', 'info'); }); }
+
+    function exportExcelByDate() {
+      if (typeof XLSX === 'undefined') return toast('Library Excel belum termuat.', 'error');
+      const activeMonth = document.getElementById('active-month').value || getCurrentMonthStr();
+      const monthTxs = state.transactions.filter(tx => (tx.date || '').slice(0, 7) === activeMonth).sort((a, b) => new Date(`${a.date}T${a.time || '00:00'}:00`) - new Date(`${b.date}T${b.time || '00:00'}:00`));
+      if (!monthTxs.length) return toast(`Tidak ada transaksi di ${activeMonth}.`, 'error');
+      const wb = XLSX.utils.book_new(), { cashBal, bankBal } = calculateBalances(state.transactions), grouped = {};
+      monthTxs.forEach(tx => { const d = tx.date || 'Tanpa Tanggal'; (grouped[d] = grouped[d] || []).push(tx); });
+      const dates = Object.keys(grouped).sort();
+      let totalVol = 0, totalNet = 0;
+      const summaryRows = [[`LAPORAN ${state.agentName.toUpperCase()}`], ['Periode', activeMonth], ['Saldo Kas Laci', cashBal], ['Saldo Rekening / EDC', bankBal], [], ['Tanggal', 'Jumlah Transaksi', 'Total Nominal (Rp)', 'Laba Bersih (Rp)']].concat(
+        dates.map(d => { const list = grouped[d], vol = list.reduce((s, t) => s + (t.type.startsWith('Pindah Saldo') ? 0 : (Number(t.amount) || 0)), 0), net = list.reduce((s, t) => s + getNetProfit(t), 0); totalVol += vol; totalNet += net; return [d, list.length, vol, net]; }),
+        [['TOTAL', monthTxs.length, totalVol, totalNet]]
+      );
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows); wsSummary['!cols'] = [{ wch: 22 }, { wch: 18 }, { wch: 22 }, { wch: 20 }]; XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan');
+      dates.forEach(d => {
+        const list = grouped[d], rows = [[`TRANSAKSI HARIAN — ${formatDateID(d)}`], [], ['No', 'Waktu (WIB)', 'Jenis Layanan', 'Status', 'Keterangan', 'Nominal (Rp)', 'Fee Agen (Rp)', 'Pot. Bank (Rp)', 'Laba Bersih (Rp)']];
+        let dayNom = 0, dayNet = 0;
+        list.forEach((tx, idx) => { const amt = Number(tx.amount) || 0, fee = Number(tx.fee) || 0, bf = Number(tx.bankFee) || 0, net = getNetProfit(tx); if (!tx.type.startsWith('Pindah Saldo')) { dayNom += amt; dayNet += net; } rows.push([idx + 1, (tx.time || '00:00') + ' WIB', tx.type, tx.status || 'Lunas', tx.note || '-', amt, fee, bf, net]); });
+        rows.push([], ['', '', '', '', 'TOTAL HARIAN', dayNom, '', '', dayNet]);
+        const wsDay = XLSX.utils.aoa_to_sheet(rows); wsDay['!cols'] = [{ wch: 5 }, { wch: 13 }, { wch: 24 }, { wch: 10 }, { wch: 28 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+        XLSX.utils.book_append_sheet(wb, wsDay, d.replace(/[:\\/?*\[\]]/g, '-').slice(0, 31));
+      });
+      XLSX.writeFile(wb, `BukuBRILink_${activeMonth}.xlsx`); toast(`Excel diunduh (${dates.length} sheet harian + Ringkasan)!`, 'success');
+    }
+
+    function exportCSV() {
+      if (!state.transactions.length) return toast('Tidak ada data', 'error');
+      const headers = ['Tanggal', 'Waktu (WIB)', 'Jenis Layanan', 'Status', 'Keterangan', 'Nominal (Rp)', 'Fee Agen (Rp)', 'Potongan Bank (Rp)', 'Laba Bersih (Rp)'];
+      const rows = state.transactions.map(tx => [tx.date, tx.time || '00:00', `"${tx.type}"`, `"${tx.status || 'Lunas'}"`, `"${(tx.note || '').replace(/"/g, '""')}"`, tx.amount, tx.fee, tx.bankFee || 0, getNetProfit(tx)]);
+      const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `BukuBRILink_${document.getElementById('active-month').value}.csv`; a.click(); toast('CSV diunduh', 'success');
+    }
+
+    // PWA OFFLINE PENUH (CACHE ASET CDN)
+    function setupPWA() {
+      try {
+        const manifest = { name: 'BukuBRILink', short_name: 'BukuBRILink', start_url: '.', display: 'standalone', background_color: '#F4F7FB', theme_color: '#003B73', icons: [{ src: document.getElementById('app-icon').href, sizes: '192x192 512x512', type: 'image/svg+xml' }] };
+        const link = document.createElement('link'); link.rel = 'manifest'; link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' })); document.head.appendChild(link);
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'bukubrilink-v2';
+            const CDN_ASSETS = [
+              'https://cdn.tailwindcss.com',
+              'https://cdn.jsdelivr.net/npm/chart.js',
+              'https://unpkg.com/lucide@latest',
+              'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+              'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
+            ];
+            self.addEventListener('install', e => {
+              e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(CDN_ASSETS)).catch(() => {}).then(() => self.skipWaiting()));
+            });
+            self.addEventListener('activate', e => {
+              e.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('fetch', e => {
+              e.respondWith(
+                caches.match(e.request).then(cached => cached || fetch(e.request).then(res => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then(c => c.put(e.request, copy)).catch(() => {});
+                  return res;
+                }).catch(() => cached))
+              );
+            });
+          `;
+          const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+      } catch {}
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; const btn = document.getElementById('install-pwa-btn'); btn.classList.remove('hidden'); btn.classList.add('inline-flex'); lucide.createIcons(); });
+    async function installPWA() { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; document.getElementById('install-pwa-btn').classList.add('hidden'); }
+
+    function switchView(view) { const dash = document.getElementById('dashboard-view'), hist = document.getElementById('history-view'); if (view === 'history') { dash.classList.add('hidden'); hist.classList.remove('hidden'); renderHistory(); } else { hist.classList.add('hidden'); dash.classList.remove('hidden'); renderCharts(); } window.scrollTo({ top: 0, behavior: 'smooth' }); lucide.createIcons(); }
+    function toggleDrawerMenu() { document.getElementById('notif-panel').classList.add('hidden'); document.getElementById('menu-dropdown').classList.toggle('hidden'); }
+    function scrollToSection(id) { switchView('dashboard'); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }
+    function refreshApp() { loadData(); renderAll(); toast('Data dimuat ulang', 'info'); }
+    function toast(msg, type = 'success') { const box = document.getElementById('toast-container'), el = document.createElement('div'); const cls = type === 'success' ? 'bg-emerald-600' : type === 'error' ? 'bg-rose-600' : 'bg-slate-800'; el.className = `${cls} text-white px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 animate-fade-in`; el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`; box.appendChild(el); lucide.createIcons(); setTimeout(() => el.remove(), 3000); }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#menu-dropdown') && !e.target.closest('#menu-btn')) document.getElementById('menu-dropdown').classList.add('hidden');
+      if (!e.target.closest('#notif-panel') && !e.target.closest('#notif-btn')) document.getElementById('notif-panel').classList.add('hidden');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('active-month').value = getCurrentMonthStr();
+      setupPWA();
+      applyTheme(localStorage.getItem(KEY_THEME) || 'light');
+      loadData();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
